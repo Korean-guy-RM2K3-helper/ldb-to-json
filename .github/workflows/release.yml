@@ -36,11 +36,11 @@ jobs:
           python -m pip install --upgrade pip
           pip install pyinstaller
 
-      # 4. PyInstaller로 exe 빌드 (icon.icon 파일명 적용)
+      # 4. PyInstaller로 exe 빌드 (py 대신 python 사용)
       - name: Build executable
         working-directory: ./source code
         run: |
-          py -m PyInstaller --onefile -i icon.icon ldb2json.py
+          python -m PyInstaller --onefile -i icon.icon ldb2json.py
 
       # 5. 태그 이름 결정 및 배포용 압축 파일 생성
       - name: Package files
