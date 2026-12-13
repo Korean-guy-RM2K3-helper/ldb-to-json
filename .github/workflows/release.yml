@@ -1,0 +1,65 @@
+name: Build and Release ldb2json
+
+on:
+  push:
+    tags:
+      - 'v*' # 'v'로 시작하는 태그 푸시 시 자동 실행
+  workflow_dispatch: # GitHub Actions 탭에서 수동 버튼 클릭으로 실행
+    inputs:
+      tag_name:
+        description: '릴리즈 태그 이름 (예: v1.0.0)'
+        required: true
+        default: 'v1.0.0'
+        type: string
+
+permissions:
+  contents: write
+
+jobs:
+  build-and-release:
+    runs-on: windows-latest
+
+    steps:
+      # 1. 레포지토리 코드 가져오기
+      - name: Checkout repository
+        uses: actions/checkout@v4
+
+      # 2. Python 환경 설정
+      - name: Set up Python
+        uses: actions/setup-python@v5
+        with:
+          python-version: '3.11'
+
+      # 3. PyInstaller 설치
+      - name: Install PyInstaller
+        run: |
+          python -m pip install --upgrade pip
+          pip install pyinstaller
+
+      # 4. PyInstaller로 exe 빌드 (icon.icon 파일명 적용)
+      - name: Build executable
+        working-directory: ./source code
+        run: |
+          py -m PyInstaller --onefile -i icon.icon ldb2json.py
+
+      # 5. 태그 이름 결정 및 배포용 압축 파일 생성
+      - name: Package files
+        id: package
+        shell: pwsh
+        run: |
+          # 수동 실행 시 입력한 태그 이름을, 자동 실행 시 푸시된 태그 이름을 사용
+          $TAG = if ("${{ github.event_name }}" -eq "workflow_dispatch") { "${{ inputs.tag_name }}" } else { "${{ github.ref_name }}" }
+          echo "tag=$TAG" >> $env:GITHUB_OUTPUT
+
+          New-Item -ItemType Directory -Force -Path release_package
+          Copy-Item "source code\dist\ldb2json.exe" -Destination "release_package\"
+          Copy-Item "lcf2xml.exe" -Destination "release_package\"
+          Compress-Archive -Path "release_package\*" -DestinationPath "ldb2json_$TAG.zip"
+
+      # 6. GitHub Release 생성 및 압축 파일 업로드
+      - name: Create GitHub Release
+        uses: softprops/action-gh-release@v2
+        with:
+          tag_name: ${{ steps.package.outputs.tag }}
+          files: ldb2json_${{ steps.package.outputs.tag }}.zip
+          generate_release_notes: true
